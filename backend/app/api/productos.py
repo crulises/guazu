@@ -7,6 +7,7 @@ condición fiscal. Todo corre en `tx_negocio` (RLS por negocio).
 """
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -356,6 +357,10 @@ async def crear_producto(
         await exigir_tambien(pool, ctx, "precios.editar")
     ean = ean_valido(body.ean)
     costos = await tiene(pool, ctx, "stock.ver_costos")
+    if not body.nombre:
+        # Fuera de la transacción: si el catálogo no lo tiene, OFF lo deja guardado en el
+        # catálogo global y `crear_producto` lo encuentra ahí.
+        await productos.catalogo_o_off(pool, ean)
     async with tx_negocio(pool, ctx.negocio_id) as conn:
         producto_id = await productos.crear_producto(
             conn,
@@ -366,6 +371,37 @@ async def crear_producto(
             campos=body.model_dump(exclude={"ean"}),
         )
         return await _ficha(conn, ctx.negocio_id, producto_id, costos)
+
+
+class CatalogoOut(BaseModel):
+    ean: str
+    nombre: str
+    marca: str | None
+    tamano_valor: Decimal | None
+    tamano_unidad: str | None
+    imagen_url: str | None
+    origen: str
+    de_off: bool
+
+
+@router.get("/catalogo/{ean}", response_model=CatalogoOut)
+async def catalogo_por_ean(
+    ean: str,
+    ctx: Contexto = Depends(exigir("productos.editar")),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> CatalogoOut:
+    """Datos del catálogo para dar de alta un EAN. Si no está, se busca en OFF (solo acá y en el
+    alta, nunca en el escáner público). `de_off` indica que recién se trajo de OFF."""
+    ean = ean_valido(ean)
+    fila, de_off = await productos.catalogo_o_off(pool, ean)
+    if fila is None:
+        raise ReglaError("producto_no_encontrado", ean=ean)
+    datos = await pool.fetchrow(
+        "select ean, nombre, marca, tamano_valor, tamano_unidad, imagen_url, origen"
+        " from catalogo_global where id = $1",
+        fila["id"],
+    )
+    return CatalogoOut(**dict(datos), de_off=de_off)
 
 
 @router.get("/productos/{producto_id}", response_model=ProductoOut)
