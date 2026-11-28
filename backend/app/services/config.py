@@ -24,6 +24,11 @@ DEFAULTS: dict[str, Any] = {
     "margen_defecto_bp": None,
     "iva_defecto": "iva_21",
     "precio_redondeo_centavos": 0,
+    # Open Food Facts bajo demanda (tope de OFF: 15 por minuto por IP; nos quedamos por debajo).
+    "off_consultas_por_minuto": 10,
+    "off_reintento_dias": 7,
+    "off_timeout_s": 3,
+    "off_user_agent": "Guazu/0.1",
     # Mensajes de error editados desde el panel: {codigo_de_regla: texto} (services/reglas.py).
     "mensajes_reglas": {},
 }
