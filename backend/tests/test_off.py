@@ -7,7 +7,9 @@ import asyncpg
 import httpx
 import pytest
 
-from app.services.off import consultar, mapear
+from app.config import get_settings
+from app.services.off import consultar, mapear, traer
+from app.services.ratelimit import limitador
 from tests import db
 
 
@@ -109,3 +111,111 @@ def test_consultar_ante_fallos_devuelve_none():
     for h in (caido, red, roto):
         r = asyncio.run(consultar("1", user_agent="u", timeout=1, transport=_cliente(h)))
         assert r is None
+
+
+# ------------------------------------------------------------------ traer
+
+
+@pytest.fixture
+def limpio():
+    def borrar():
+        db.sql("delete from off_consultas where ean like '79997%'")
+        db.sql("delete from producto_fuentes where ean like '79997%'")
+        db.sql("delete from catalogo_global where ean like '79997%'")
+
+    borrar()
+    limitador.reiniciar()
+    yield
+    borrar()
+    db.quitar_config("off_consultas_por_minuto")
+    limitador.reiniciar()
+
+
+def _traer(eans, transport):
+    """Corre `traer` para cada EAN (en paralelo) con un pool propio."""
+
+    async def run():
+        pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5)
+        try:
+            return await asyncio.gather(*(traer(pool, e, transport=transport) for e in eans))
+        finally:
+            await pool.close()
+
+    return db.correr(run())
+
+
+def _transporte(respuesta):
+    pedidos = []
+
+    def handler(req: httpx.Request):
+        pedidos.append(req)
+        return respuesta(req)
+
+    return httpx.MockTransport(handler), pedidos
+
+
+def _ok(req):
+    return httpx.Response(
+        200,
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Aceite girasol",
+                "brands": "Cocinero",
+                "quantity": "900 ml",
+            },
+        },
+    )
+
+
+def test_traer_guarda_en_catalogo_con_calidad_y_crudo(limpio):
+    t, pedidos = _transporte(_ok)
+    (fila,) = _traer(["79997000010"], t)
+    assert fila["nombre"] == "Aceite girasol" and fila["origen"] == "off"
+    assert fila["marca"] == "Cocinero" and fila["tamano_unidad"] == "ml"
+    assert db.fetchval("select estado_calidad from catalogo_global where ean = '79997000010'")
+    crudo = db.fetchval(
+        "select datos->>'product_name' from producto_fuentes "
+        "where ean = '79997000010' and fuente = 'off'"
+    )
+    assert crudo == "Aceite girasol"
+    assert db.fetchval("select encontrado from off_consultas where ean = '79997000010'") is True
+    assert len(pedidos) == 1
+
+
+def test_traer_dos_veces_consulta_una_sola_vez(limpio):
+    t, pedidos = _transporte(_ok)
+    (a,) = _traer(["79997000011"], t)
+    (b,) = _traer(["79997000011"], t)
+    assert a["id"] == b["id"] and len(pedidos) == 1
+
+
+def test_traer_no_encontrado_se_recuerda(limpio):
+    t, pedidos = _transporte(lambda r: httpx.Response(404, json={"status": 0}))
+    assert _traer(["79997000012"], t) == [None]
+    assert db.fetchval("select encontrado from off_consultas where ean = '79997000012'") is False
+    assert _traer(["79997000012"], t) == [None]
+    assert len(pedidos) == 1
+
+
+def test_traer_error_transitorio_no_se_recuerda(limpio):
+    t, pedidos = _transporte(lambda r: httpx.Response(500, json={}))
+    assert _traer(["79997000013"], t) == [None]
+    assert db.fetchval("select count(*) from off_consultas where ean = '79997000013'") == 0
+    assert len(pedidos) == 1
+
+
+def test_traer_respeta_el_tope_por_minuto(limpio):
+    db.poner_config("off_consultas_por_minuto", "1")
+    t, pedidos = _transporte(_ok)
+    assert _traer(["79997000014"], t)[0] is not None
+    assert _traer(["79997000015"], t) == [None]
+    assert len(pedidos) == 1
+    assert db.fetchval("select count(*) from off_consultas where ean = '79997000015'") == 0
+
+
+def test_traer_concurrente_no_rompe_y_deja_una_fila(limpio):
+    t, _ = _transporte(_ok)
+    filas = _traer(["79997000016", "79997000016"], t)
+    assert all(f is not None for f in filas)
+    assert db.fetchval("select count(*) from catalogo_global where ean = '79997000016'") == 1

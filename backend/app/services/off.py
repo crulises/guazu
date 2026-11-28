@@ -1,16 +1,21 @@
-"""Open Food Facts bajo demanda (Doc 7): mapeo puro del producto y cliente HTTP.
+"""Open Food Facts bajo demanda (Doc 7): mapeo puro, cliente HTTP y carga al catalogo.
 
 El mapeo no inventa: lo que OFF no trae, o trae en una forma rara, queda vacio. El cliente nunca
 lanza: ante cualquier falla devuelve `None` y el alta sigue pidiendo solo EAN y nombre.
 """
 
+import json
 import logging
 import re
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+import asyncpg
 import httpx
+
+from app.services import calidad, config
+from app.services.ratelimit import limitador
 
 log = logging.getLogger(__name__)
 
@@ -97,4 +102,82 @@ async def consultar(
         return cuerpo
     except Exception:
         log.warning("consulta a OFF fallida para %s", ean, exc_info=True)
+        return None
+
+
+_COLUMNAS = "id, ean, nombre, marca, tamano_valor, tamano_unidad, imagen_url, origen"
+
+
+async def _fila(pool: asyncpg.Pool, ean: str) -> asyncpg.Record | None:
+    return await pool.fetchrow(f"select {_COLUMNAS} from catalogo_global where ean = $1", ean)
+
+
+async def _recordar(conn: asyncpg.Pool | asyncpg.Connection, ean: str, encontrado: bool) -> None:
+    await conn.execute(
+        "insert into off_consultas (ean, encontrado) values ($1, $2) "
+        "on conflict (ean) do update set encontrado = excluded.encontrado, consultado_en = now()",
+        ean,
+        encontrado,
+    )
+
+
+async def traer(
+    pool: asyncpg.Pool,
+    ean: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> asyncpg.Record | None:
+    """Trae un EAN de OFF al catalogo global (`origen='off'`) y devuelve su fila, o `None`.
+
+    Respeta la memoria de consultas y el tope global por minuto (OFF permite 15 por IP). Nunca
+    lanza: ante cualquier falla devuelve `None` y el alta sigue pidiendo solo EAN y nombre.
+    """
+    try:
+        reciente = await pool.fetchval(
+            "select true from off_consultas where ean = $1 "
+            "and consultado_en > now() - make_interval(days => $2::int)",
+            ean,
+            int(await config.leer(pool, "off_reintento_dias")),
+        )
+        if reciente:
+            return await _fila(pool, ean)
+        por_minuto = int(await config.leer(pool, "off_consultas_por_minuto"))
+        if limitador.intentar("off", por_minuto, 60) is not None:
+            return None
+        payload = await consultar(
+            ean,
+            user_agent=str(await config.leer(pool, "off_user_agent")),
+            timeout=float(await config.leer(pool, "off_timeout_s")),
+            transport=transport,
+        )
+        if payload is None:
+            return None
+        producto = mapear(ean, payload)
+        if producto is None:
+            await _recordar(pool, ean, False)
+            return None
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "insert into producto_fuentes (ean, fuente, datos) values ($1, 'off', $2::jsonb) "
+                "on conflict (ean, fuente) do update set datos = excluded.datos, "
+                "cargado_en = now()",
+                ean,
+                json.dumps(producto.crudo),
+            )
+            await conn.execute(
+                "insert into catalogo_global (ean, nombre, marca, tamano_valor, tamano_unidad, "
+                "imagen_url, origen) values ($1, $2, $3, $4, $5, $6, 'off') "
+                "on conflict (ean) do nothing",
+                ean,
+                producto.nombre,
+                producto.marca,
+                producto.tamano_valor,
+                producto.tamano_unidad,
+                producto.imagen_url,
+            )
+            await calidad.recalcular(conn, ean=ean)
+            await _recordar(conn, ean, True)
+        return await _fila(pool, ean)
+    except Exception:
+        log.warning("no se pudo traer %s de OFF", ean, exc_info=True)
         return None
