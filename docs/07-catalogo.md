@@ -289,6 +289,11 @@ Decidido (D52): para la v0.1 alcanza con icono de reemplazo más foto propia opc
 ## Pendiente de heredar del otro proyecto
 
 - Medir qué entrega `mobile_scanner` para UPC-A (el backend ya normaliza al buscar, hito 2b).
-- Carga bajo demanda desde la API de OFF (no implementada allá).
+- Carga bajo demanda desde la API de OFF: **hecha acá** (hito #8). Solo la dispara un negocio
+  (alta de producto o `GET /v1/negocios/{id}/catalogo/{ean}`), nunca el escáner público. Guarda el
+  dato crudo en `producto_fuentes` y el producto en `catalogo_global` con `origen='off'` y su calidad.
+  OFF tiene un tope de 15 consultas por minuto por IP: límite global (`off_consultas_por_minuto`) y
+  memoria de los EAN que no tiene (`off_consultas`, `off_reintento_dias`). Si OFF falla, el alta
+  sigue con EAN y nombre. Ver `revisar/off-bajo-demanda.md`.
 - Locales de OpenStreetMap y sucursales de SEPA: **no aplican** acá (los negocios son
   clientes del servicio, no locales descubiertos).

@@ -268,6 +268,9 @@ La **condición fiscal** del negocio (`config`) cambia cómo se interpreta:
 - Los casos fijados están en `backend/tests/casos_precio.json` (reglas incluidas) y una prueba
   exige que las reglas de la base sean las del JSON.
 
+- **Alta de productos**: solo el EAN y el nombre son obligatorios. Si el EAN no está en el catálogo
+  global, el backend lo busca en Open Food Facts (carga bajo demanda, Doc 7) antes de pedir el nombre.
+
 ### Cambio de condición sin recargar nada
 
 El costo se guarda siempre como **neto + IVA de compra + si es crédito fiscal**
