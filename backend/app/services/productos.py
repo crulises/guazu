@@ -14,7 +14,7 @@ from uuid import UUID
 
 import asyncpg
 
-from app.services import auditoria, config, precios
+from app.services import auditoria, config, off, precios
 from app.services.precios import Costo, Entrada, Precio, ReglaCondicion
 from app.services.reglas import ReglaError
 
@@ -222,6 +222,18 @@ async def catalogo_por_ean(conn: asyncpg.Connection, ean: str) -> asyncpg.Record
         candidatos(ean),
         ean,
     )
+
+
+async def catalogo_o_off(pool: asyncpg.Pool, ean: str) -> tuple[asyncpg.Record | None, bool]:
+    """El producto del catálogo global y si recién vino de OFF. Va con el pool y no con una
+    transacción: la consulta a OFF es red lenta y no debe dejar una transacción abierta. Solo
+    lo llama el negocio (nunca el escáner público), para que nadie gaste el tope de OFF."""
+    async with pool.acquire() as conn:
+        fila = await catalogo_por_ean(conn, ean)
+    if fila is not None:
+        return fila, False
+    traido = await off.traer(pool, ean)
+    return traido, traido is not None
 
 
 async def validar_categoria(conn: asyncpg.Connection, negocio_id: UUID, categoria_id: UUID | None):

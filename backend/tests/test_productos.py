@@ -97,6 +97,88 @@ def _codigo(r):
 # ------------------------------------------------------------------------------- alta
 
 
+@pytest.fixture
+def falso_off(monkeypatch, local):
+    """Reemplaza `off.traer`: guarda en el catálogo lo que se le pida, como el real."""
+    llamadas, eans = [], []
+
+    def preparar(respuesta):
+        async def traer(pool, ean, **kw):
+            llamadas.append(ean)
+            if respuesta is None:
+                return None
+            await pool.execute(
+                "insert into catalogo_global (ean, nombre, marca, origen)"
+                " values ($1, $2, $3, 'off')",
+                ean,
+                respuesta["nombre"],
+                respuesta["marca"],
+            )
+            eans.append(ean)
+            return await pool.fetchrow("select * from catalogo_global where ean = $1", ean)
+
+        monkeypatch.setattr("app.services.off.traer", traer)
+        return llamadas
+
+    yield preparar
+    for ean in eans:
+        db.sql(
+            "update productos set catalogo_id = null where catalogo_id"
+            " in (select id from catalogo_global where ean = $1)",
+            ean,
+        )
+        db.sql("delete from catalogo_global where ean = $1", ean)
+
+
+def test_alta_sin_nombre_usa_off_si_el_catalogo_no_lo_tiene(local, falso_off):
+    llamadas = falso_off({"nombre": "Galletitas OFF", "marca": "Marca OFF"})
+    ean = nuevo_ean()
+    r = local.dueno.post(f"{local.base}/productos", json={"ean": ean})
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert (p["nombre"], p["marca"], p["del_catalogo"]) == ("Galletitas OFF", "Marca OFF", True)
+    assert llamadas == [ean]
+
+
+def test_alta_sin_nombre_y_off_sin_datos_pide_nombre(local, falso_off):
+    llamadas = falso_off(None)
+    r = local.dueno.post(f"{local.base}/productos", json={"ean": nuevo_ean()})
+    assert r.status_code == 422 and _codigo(r) == "producto_requiere_nombre"
+    assert len(llamadas) == 1
+
+
+def test_alta_con_nombre_o_con_catalogo_no_llama_a_off(local, falso_off, en_catalogo):
+    llamadas = falso_off({"nombre": "x", "marca": None})
+    local.producto(nombre="Pan casero")
+    r = local.dueno.post(f"{local.base}/productos", json={"ean": en_catalogo()})
+    assert r.status_code == 201
+    assert llamadas == []
+
+
+def test_catalogo_por_negocio_trae_de_off_y_valida_permiso(local, falso_off, en_catalogo):
+    llamadas = falso_off({"nombre": "Alfajor OFF", "marca": "M"})
+    ean = nuevo_ean()
+    r = local.dueno.get(f"{local.base}/catalogo/{ean}")
+    assert r.status_code == 200, r.text
+    cuerpo = r.json()
+    assert (cuerpo["nombre"], cuerpo["de_off"], cuerpo["origen"]) == ("Alfajor OFF", True, "off")
+    # ya en el catálogo: no vuelve a OFF
+    r = local.dueno.get(f"{local.base}/catalogo/{en_catalogo()}")
+    assert r.status_code == 200 and r.json()["de_off"] is False
+    assert llamadas == [ean]
+    assert local.cajero.get(f"{local.base}/catalogo/{ean}").status_code == 403
+    falso_off(None)
+    r = local.dueno.get(f"{local.base}/catalogo/{nuevo_ean()}")
+    assert r.status_code == 404 and _codigo(r) == "producto_no_encontrado"
+
+
+def test_escaner_publico_no_llama_a_off(local, falso_off):
+    llamadas = falso_off({"nombre": "x", "marca": None})
+    r = local.dueno.get(f"/v1/catalogo/ean/{nuevo_ean()}")
+    assert r.status_code == 404
+    assert llamadas == []
+
+
 def test_alta_toma_nombre_y_marca_del_catalogo(local, en_catalogo):
     ean = en_catalogo()
     r = local.dueno.post(f"{local.base}/productos", json={"ean": ean})
