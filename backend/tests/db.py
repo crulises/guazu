@@ -131,6 +131,7 @@ def borrar_negocio(negocio_id) -> None:
             await conn.execute("select set_config('app.rol_write', 'on', true)")
             await conn.execute("select set_config('app.historial_write', 'on', true)")
             for tabla in (
+                "stock_operaciones", "stock_saldos", "movimientos_stock", "lotes",
                 "precios_vigentes", "precios_costos", "productos", "categorias",
                 "negocio_condicion_fiscal",
             ):  # fmt: skip

@@ -29,6 +29,8 @@ DEFAULTS: dict[str, Any] = {
     "off_reintento_dias": 7,
     "off_timeout_s": 3,
     "off_user_agent": "Guazu/0.1",
+    # Stock: maximo de unidades por movimiento (frena errores de tipeo, por negocio).
+    "stock_tope_movimiento": 100000,
     # Mensajes de error editados desde el panel: {codigo_de_regla: texto} (services/reglas.py).
     "mensajes_reglas": {},
 }
