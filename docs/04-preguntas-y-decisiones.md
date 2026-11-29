@@ -87,6 +87,7 @@ pospuesto vive en `05-futuros-features.md`.
 | D61 | Un RI que compra **sin factura A** (monotributista, ticket) **no toma crédito fiscal**: su costo incluye el IVA. Se decide por compra (`es_credito_fiscal`), no por condición. | Decidido 2026-11-23, a validar (`contador.md` §B). |
 | D62 | **Los comprobantes que emita el sistema son internos y opcionales** (los pide quien compra), para trazabilidad mientras se prueba en el negocio familiar. Sin requisitos de homologación hasta que se ofrezca a un público más amplio. Deben poder emitirse para montos chicos y grandes. | Decidido 2026-11-23. Lo legal (ARCA) viene después: ticket «Facturación». |
 | D63 | **Si el IVA se discrimina o no es configurable** por negocio, aparte de la condición fiscal. | Decidido 2026-11-23. No cambia los precios. |
+| D64 | **El stock no puede quedar negativo**: una salida que no alcanza se bloquea entera, y cada movimiento tiene un tope (`stock_tope_movimiento`, por negocio). El lote es interno (producto, sucursal, vencimiento) y su `codigo` es solo informativo. Las cantidades son enteras. | Decidido 2026-11-29. Productos al peso: Doc 5. Doc 2 §Stock. |
 
 ## Abiertas
 

@@ -777,6 +777,16 @@ Vigentes acá salvo que el Doc 2 diga otra cosa:
 - **El filtro por radio y las reglas de negocio viven en el backend.**
 - **Seeds mínimos; datos grandes nunca al repo.**
 
+### Candado de aviso en vez de `for update` para el stock (2026-11-29) **[guazu]**
+- **Síntoma:** al planear la salida FEFO, el `select ... for update` sobre `stock_saldos` para
+  serializar salidas simultáneas falla con permiso denegado.
+- **Causa:** `guazu_app` solo puede leer `stock_saldos` (la escribe únicamente el trigger de
+  `movimientos_stock`), y `for update` exige permiso de escritura sobre la tabla.
+- **Solución:** `pg_advisory_xact_lock(hashtextextended(clave, 0))` al inicio de la salida y del
+  conteo, con clave negocio, sucursal y producto. Dura hasta el commit; en READ COMMITTED lo que
+  se lee después ya incluye lo confirmado por quien lo tenía. La prueba
+  `test_stock_concurrencia.py` falla sin el candado (reparto FEFO partido) y pasa con él.
+
 ### PATH en shells no interactivos (2026-11-23) **[guazu]**
 - **Síntoma:** `docker`, `flutter`, `dart`, `psql`, `adb`, `emulator` y el `java` de brew "no existen" desde
   scripts, `make`, un IDE o una herramienta como Claude Code (`docker: command not found`), pero en una terminal
