@@ -200,6 +200,7 @@ class ProductoIn(BaseModel):
     margen_bp: int | None = Margen
     impuesto: str | None = None
     precio_manual_centavos: int | None = Centavos
+    controla_vencimiento: bool = False
 
 
 class ProductoPatch(BaseModel):
@@ -210,6 +211,7 @@ class ProductoPatch(BaseModel):
     impuesto: str | None = None
     precio_manual_centavos: int | None = Centavos
     activo: bool | None = None
+    controla_vencimiento: bool | None = None
 
 
 class CostoIn(BaseModel):
@@ -246,6 +248,7 @@ class ProductoOut(BaseModel):
     marca: str | None
     categoria_id: UUID | None
     activo: bool
+    controla_vencimiento: bool
     del_catalogo: bool
     impuesto: str | None
     precio_manual_centavos: int | None
@@ -262,8 +265,9 @@ class ProductoOut(BaseModel):
 
 
 _PRODUCTOS = """
-    select p.id, p.ean, p.nombre, p.marca, p.categoria_id, p.activo, p.impuesto,
-           p.margen_bp, p.precio_manual_centavos, p.catalogo_id is not null as del_catalogo,
+    select p.id, p.ean, p.nombre, p.marca, p.categoria_id, p.activo, p.controla_vencimiento,
+           p.impuesto, p.margen_bp, p.precio_manual_centavos,
+           p.catalogo_id is not null as del_catalogo,
            v.precio_centavos, v.origen as origen_precio, v.motivo_sin_precio,
            v.iva_incluido_centavos, v.sin_validar, v.margen_bp as margen_aplicado_bp,
            v.costo_base_centavos
@@ -425,7 +429,7 @@ async def editar_producto(
     cambios: dict[str, Any] = {k: getattr(body, k) for k in body.model_fields_set}
     if any(k in cambios for k in productos.CAMPOS_DE_PRECIO):
         await exigir_tambien(pool, ctx, "precios.editar")
-    for obligatorio in ("nombre", "activo"):
+    for obligatorio in ("nombre", "activo", "controla_vencimiento"):
         if obligatorio in cambios and cambios[obligatorio] is None:
             del cambios[obligatorio]
     costos = await tiene(pool, ctx, "stock.ver_costos")
