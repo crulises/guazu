@@ -198,6 +198,9 @@ mergear** al 2026-11-22. No bloquean la release 0.1.0: la carga se corre desde l
 - **Hecho cuando**: ingreso a un lote y a un producto sin lote funcionan; el stock es la
   suma de los movimientos; FEFO elige el lote correcto; una prueba de concurrencia no
   deja el stock en negativo.
+- **Estado**: backend hecho (#9): tablas, saldo por trigger, ingresos, salidas FEFO, conteo,
+  vencimientos y pruebas de concurrencia. **Falta la app Negocio** (ingreso en bucle, ajuste,
+  merma, conteo e indicador de vencimientos).
 
 ### Corte 5: Operaciones en lote
 

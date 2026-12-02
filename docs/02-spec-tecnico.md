@@ -159,15 +159,31 @@ Catálogo e inventario:
   (generado por el sistema si no hay EAN), nombre, marca, tamaño valor/unidad,
   categoria_id, imagen_url, `controla_vencimiento` (bool), activo.
 - `categorias`: negocio_id, nombre, margen_default, iva_default (rubro).
-- `lotes`: producto_id, sucursal_id, `vence_el` (date), cantidad_inicial.
+- `lotes`: producto_id, sucursal_id, `vence_el` (date), `codigo` (texto informativo, opcional).
   **Opcional**: solo existen para productos con `controla_vencimiento`. El resto
-  maneja stock sin lotes (un único saldo por sucursal). Salida **FEFO** (vence
-  primero, sale primero).
+  maneja stock sin lotes (un único saldo por sucursal). El lote es interno: la identidad es
+  (producto, sucursal, fecha de vencimiento), así que ingresar con la misma fecha reutiliza el
+  lote y conserva el `codigo` del primero. Salida **FEFO** (vence primero, sale primero; el
+  saldo sin lote, al final).
 - `movimientos_stock`: **append-only**. negocio, sucursal, producto, lote
   (nullable), tipo (`compra`, `venta`, `ajuste`, `merma`, `devolucion`, `consumo_personal`,
   `retiro_sin_pago`, `reserva`, `liberacion`), cantidad (±), referencia, usuario,
   rol con el que actuó, created_at. El stock actual es la suma, materializada por
   trigger.
+- `stock_saldos`: saldo por (negocio, sucursal, producto, lote). Lo mantiene **solo el trigger**
+  de `movimientos_stock`; `guazu_app` únicamente lo lee. Un `check (cantidad >= 0)` es la última
+  barrera: el saldo nunca baja de cero (D64).
+- Cantidades **enteras** (unidades). Cada movimiento tiene un tope (`stock_tope_movimiento`,
+  configurable por negocio) para frenar errores de tipeo.
+- **Concurrencia**: salidas y conteos de un producto se serializan con un candado de aviso de
+  Postgres (`pg_advisory_xact_lock` por negocio, sucursal y producto), no con `for update`,
+  porque `guazu_app` no puede escribir `stock_saldos`. Sin el candado, dos salidas FEFO leerían
+  el mismo saldo y repartirían mal; con él, la segunda ve lo que confirmó la primera. Una salida
+  que no alcanza se rechaza entera (`stock_insuficiente`), sin salidas parciales.
+- Endpoints (`/v1/negocios/{id}/stock`, con `sucursal_id`): `GET /stock` (saldos, `con_lotes`),
+  `POST /stock/ingresos`, `POST /stock/salidas` (lote o FEFO), `POST /stock/conteos` (registra un
+  `ajuste` por la diferencia), `GET /stock/vencimientos?dias=`. Ver exige `stock.ver`; mover
+  exige `stock.ajustar`. Los POST aceptan `Idempotency-Key`. Todo movimiento queda en auditoría.
 - Códigos propios: para productos sin EAN (balde, producto a granel) el sistema
   genera un código interno imprimible (prefijo interno Code128 / EAN-13 de uso
   restringido `2…`), útil luego para etiquetas de góndola. **No se implementa la

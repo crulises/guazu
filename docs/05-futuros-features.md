@@ -139,7 +139,9 @@ Las fotos se capturan desde la app y los metadatos se guardan aparte (Doc 2
 
 ## Anotados sin prioridad
 
-- Productos al peso, sin EAN y genéricos: `revisar/productos-sin-ean-y-al-peso.md`.
+- Productos al peso, sin EAN y genéricos: `revisar/productos-sin-ean-y-al-peso.md`. El stock de
+  la v0.1 es de cantidades enteras (D64); el stock decimal (kilos, litros) hay que **estudiarlo
+  según cada comercio**, por ejemplo una carnicería, antes de cambiar el modelo.
 - iOS (requiere Apple Developer Program).
 - Notificaciones push (ver investigación).
 - Offline-first del POS (descartado por ahora; operaciones idempotentes con UUID de

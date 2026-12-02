@@ -368,6 +368,50 @@ REGLAS: dict[str, Regla] = dict(
             "Elegí la otra condición, o editá solo cómo se muestra el IVA.",
             409,
         ),
+        _r(
+            "stock_insuficiente",
+            "Stock insuficiente",
+            "No hay unidades suficientes para esa salida.",
+            "Revisá el stock disponible y bajá la cantidad, o contá de nuevo el producto.",
+        ),
+        _r(
+            "stock_sobre_tope",
+            "Cantidad sobre el tope",
+            "La cantidad supera el máximo permitido por movimiento.",
+            "Revisá que no sea un error de tipeo; si es correcta, cargala en varios movimientos.",
+        ),
+        _r(
+            "stock_cantidad_invalida",
+            "Cantidad inválida",
+            "La cantidad tiene que ser un número entero mayor que cero.",
+            "Escribí cuántas unidades son, sin signo ni decimales.",
+        ),
+        _r(
+            "stock_requiere_vencimiento",
+            "Falta el vencimiento",
+            "Este producto controla el vencimiento: el ingreso necesita la fecha.",
+            "Cargá la fecha de vencimiento del lote.",
+        ),
+        _r(
+            "stock_vencimiento_no_aplica",
+            "El producto no controla vencimiento",
+            "Este producto no controla vencimiento, así que no lleva fecha.",
+            "Sacá la fecha, o activá el control de vencimiento en el producto.",
+        ),
+        _r(
+            "stock_lote_inexistente",
+            "Lote inexistente",
+            "No existe ese lote para ese producto en esta sucursal.",
+            "Elegí uno de los lotes que tiene el producto.",
+            404,
+        ),
+        _r(
+            "stock_producto_inexistente",
+            "Producto inexistente",
+            "No existe ese producto en tu negocio.",
+            "Revisá el producto, o dalo de alta escaneando el código.",
+            404,
+        ),
     ]
 )
 
@@ -377,6 +421,8 @@ POR_CONSTRAINT: dict[str, str] = {
     "sugerencias_catalogo_propia_check": "no_resolver_lo_propio",
     "productos_negocio_id_ean_key": "producto_negocio_ya_existe",
     "categorias_nombre_idx": "categoria_duplicada",
+    "stock_saldos_cantidad_check": "stock_insuficiente",
+    "lotes_vencimiento_idx": "conflicto_de_datos",
 }
 
 # Fragmento del mensaje de un trigger (RaiseError no trae constraint) -> código de regla.

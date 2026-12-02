@@ -272,8 +272,8 @@ async def crear_producto(
     producto_id = await conn.fetchval(
         """
         insert into productos (negocio_id, ean, catalogo_id, nombre, marca, categoria_id,
-                               margen_bp, impuesto, precio_manual_centavos)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id
+                               margen_bp, impuesto, precio_manual_centavos, controla_vencimiento)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id
         """,
         negocio_id,
         ean,
@@ -284,6 +284,7 @@ async def crear_producto(
         campos.get("margen_bp"),
         campos.get("impuesto"),
         campos.get("precio_manual_centavos"),
+        bool(campos.get("controla_vencimiento")),
     )
     await recalcular(conn, negocio_id, [producto_id])
     await auditoria.registrar(
@@ -301,6 +302,7 @@ async def crear_producto(
 
 CAMPOS_EDITABLES = (
     "nombre", "marca", "categoria_id", "margen_bp", "impuesto", "precio_manual_centavos", "activo",
+    "controla_vencimiento",
 )  # fmt: skip
 CAMPOS_DE_PRECIO = ("margen_bp", "impuesto", "precio_manual_centavos")
 
