@@ -149,6 +149,25 @@ async def permisos_en(
     return {f["clave"]: frozenset(f["permisos"]) for f in filas}
 
 
+async def alcance(
+    pool: asyncpg.Pool, usuario_id: UUID, negocio_id: UUID, permiso: str
+) -> frozenset[UUID | None]:
+    """Sucursales donde el usuario tiene el permiso; `None` en el conjunto es todo el negocio.
+    Para operaciones cuyas sucursales no vienen en `?sucursal_id=`."""
+    filas = await pool.fetch(
+        """
+        select distinct m.sucursal_id
+        from membresias m
+        join roles_permisos rp on rp.rol_id = m.rol_id
+        where m.usuario_id = $1 and m.negocio_id = $2 and rp.permiso = $3
+        """,
+        usuario_id,
+        negocio_id,
+        permiso,
+    )
+    return frozenset(f["sucursal_id"] for f in filas)
+
+
 def exigir(permiso: str):
     """Dependencia de FastAPI para rutas con `{negocio_id}` en el path (y `?sucursal_id=`
     opcional): 403 si el usuario no tiene el permiso en ese negocio. Un negocio inexistente y

@@ -95,6 +95,7 @@ def registrar(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, pedido_mal_formado)  # type: ignore[arg-type]
     app.add_exception_handler(asyncpg.CheckViolationError, violacion_de_integridad)  # type: ignore[arg-type]
     app.add_exception_handler(asyncpg.UniqueViolationError, violacion_de_integridad)  # type: ignore[arg-type]
+    app.add_exception_handler(asyncpg.ExclusionViolationError, violacion_de_integridad)  # type: ignore[arg-type]
     app.add_exception_handler(asyncpg.RaiseError, violacion_de_integridad)  # type: ignore[arg-type]
     app.add_exception_handler(pydantic_core.ValidationError, dato_mal_formado)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, error_inesperado)
