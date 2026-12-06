@@ -95,6 +95,8 @@ vigente del backend, no un valor cacheado largo).
 ## POS (mostrador)
 
 - Armar una venta escaneando productos (o buscando por nombre), con cantidades.
+- La venta se ve como un listado con precio unitario, cantidad, subtotal por línea y total.
+  Detalles a definir en `revisar/pos-cobro-por-escaneo.md`.
 - Cobrar: efectivo, transferencia/QR, tarjeta, o **fiado** (cuenta del cliente).
 - El **cobro en efectivo** se registra desde una **UI propia del cajero**, separada
   de la del cliente. Operación online (decidido).
