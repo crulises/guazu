@@ -131,6 +131,7 @@ def borrar_negocio(negocio_id) -> None:
             await conn.execute("select set_config('app.rol_write', 'on', true)")
             await conn.execute("select set_config('app.historial_write', 'on', true)")
             for tabla in (
+                "escaneos", "promociones",
                 "stock_operaciones", "stock_saldos", "movimientos_stock", "lotes",
                 "precios_vigentes", "precios_costos", "productos", "categorias",
                 "negocio_condicion_fiscal",
@@ -151,7 +152,8 @@ def borrar_usuarios(ids) -> None:
             await conn.execute("select set_config('app.plataforma_write', 'on', true)")
             await conn.execute("select set_config('app.membresia_write', 'on', true)")
             await conn.execute("select set_config('app.historial_write', 'on', true)")
-            # Los movimientos de stock apuntan a quien los hizo: se sueltan antes que el usuario
+            # Escaneos y movimientos apuntan a quien los hizo: se sueltan antes que el usuario
+            await conn.execute("delete from escaneos where usuario_id = any($1)", ids)
             await conn.execute("delete from movimientos_stock where usuario_id = any($1)", ids)
             await conn.execute("delete from plataforma_miembros where usuario_id = any($1)", ids)
             await conn.execute("delete from membresias where usuario_id = any($1)", ids)

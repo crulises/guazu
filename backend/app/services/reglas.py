@@ -412,6 +412,51 @@ REGLAS: dict[str, Regla] = dict(
             "Revisá el producto, o dalo de alta escaneando el código.",
             404,
         ),
+        _r(
+            "sucursal_no_disponible",
+            "Sucursal no disponible",
+            "Esa sucursal no está disponible para consultar precios.",
+            "Elegí otra sucursal de la lista.",
+            404,
+        ),
+        _r(
+            "sucursal_ubicacion_invalida",
+            "Ubicación inválida",
+            "La ubicación de la sucursal no es válida.",
+            "Cargá latitud (de -90 a 90) y longitud (de -180 a 180), las dos juntas.",
+        ),
+        _r(
+            "sucursal_nombre_requerido",
+            "Falta el nombre",
+            "La sucursal necesita un nombre.",
+            "Escribí el nombre de la sucursal.",
+        ),
+        _r(
+            "promocion_solapada",
+            "Ofertas superpuestas",
+            "Ese producto ya tiene una oferta en esa sucursal para esas fechas.",
+            "Cambiá las fechas, o dá de baja la oferta anterior.",
+            409,
+        ),
+        _r(
+            "promocion_fechas_invalidas",
+            "Fechas inválidas",
+            "La oferta tiene que terminar después de empezar.",
+            "Revisá las fechas, o dejá la oferta sin fin.",
+        ),
+        _r(
+            "promocion_sin_sucursales",
+            "Faltan las sucursales",
+            "La oferta tiene que valer en al menos una sucursal.",
+            "Elegí una o varias sucursales, o todas.",
+        ),
+        _r(
+            "promocion_inexistente",
+            "Oferta inexistente",
+            "No existe esa oferta en tu negocio.",
+            "Actualizá la lista y probá de nuevo.",
+            404,
+        ),
     ]
 )
 
@@ -423,6 +468,9 @@ POR_CONSTRAINT: dict[str, str] = {
     "categorias_nombre_idx": "categoria_duplicada",
     "stock_saldos_cantidad_check": "stock_insuficiente",
     "lotes_vencimiento_idx": "conflicto_de_datos",
+    "sucursales_nombre_check": "sucursal_nombre_requerido",
+    "promociones_sin_solape": "promocion_solapada",
+    "promociones_fechas_check": "promocion_fechas_invalidas",
 }
 
 # Fragmento del mensaje de un trigger (RaiseError no trae constraint) -> código de regla.

@@ -31,6 +31,13 @@ DEFAULTS: dict[str, Any] = {
     "off_user_agent": "Guazu/0.1",
     # Stock: maximo de unidades por movimiento (frena errores de tipeo, por negocio).
     "stock_tope_movimiento": 100000,
+    # Escaner: radio de una sucursal, cuanto lo amplia un GPS impreciso y precision a partir de la
+    # cual se elige a mano. Todo en metros.
+    "ubicacion_radio_m": 50,
+    "ubicacion_ampliacion_max_m": 150,
+    "ubicacion_precision_max_m": 150,
+    "escaneos_por_minuto_ip": 60,
+    "escaneos_por_minuto_usuario": 30,
     # Mensajes de error editados desde el panel: {codigo_de_regla: texto} (services/reglas.py).
     "mensajes_reglas": {},
 }
