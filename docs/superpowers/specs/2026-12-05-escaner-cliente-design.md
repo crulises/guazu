@@ -1,6 +1,6 @@
 # Escáner de precios del cliente (diseño del hito #11)
 
-Estado: borrador para aprobar.
+Estado: aprobado el 2026-12-05, con los cambios ya incorporados.
 
 ## Por qué
 
@@ -13,7 +13,7 @@ cobro en mostrador (0.2).
 
 - Sucursal elegida por cercanía, siempre visible, con poco paso extra.
 - Precio vigente y promoción por EAN, con límites contra el abuso.
-- Cada escaneo queda guardado como evento, con la ubicación y la sucursal considerada.
+- Cada escaneo queda guardado como evento, con la sucursal considerada.
 
 ## No objetivos
 
@@ -34,7 +34,12 @@ cobro en mostrador (0.2).
 - Con GPS apagado, negado o impreciso, el cliente elige a mano del listado completo de
   sucursales completas. Por defecto aparece la sucursal de su último escaneo; si nunca escaneó,
   tiene que elegir.
-- Cada escaneo es un evento guardado, que incluye al menos la ubicación y la sucursal.
+- Cada escaneo es un evento guardado con la sucursal considerada. **La ubicación del cliente no
+  se guarda**: el lugar se deduce de la sucursal, sin meterse en la privacidad del cliente.
+- Al arrancar hay un solo local y una sola sucursal: quien escanee lejos recibe el precio de
+  ese local.
+- El negocio decide en qué sucursales vale cada oferta.
+- Las imágenes son muy opcionales: pueden cargarse después sin afectar la interfaz.
 
 ## Mis decisiones (a corregir)
 
@@ -44,19 +49,23 @@ cobro en mostrador (0.2).
   `ubicacion_radio_m` (50), `ubicacion_ampliacion_max_m` (150), `ubicacion_precision_max_m`.
 - **Sucursal completa:** activa, con nombre y ubicación. Se suma `direccion` (opcional) para
   distinguir en la lista.
-- **Promoción** por producto del negocio (vale en todas sus sucursales), con precio, desde y
-  hasta, sin solaparse. Se aplica al leer, no se materializa en `precios_vigentes`, para que
+- **Una sola sucursal completa en todo el sistema:** se usa siempre, sin pedir que la elijan.
+  Si no se pudo confirmar la cercanía, se avisa y el precio se muestra como «precio en
+  <sucursal>». El evento lo marca como `unica`.
+- **Promoción** por producto y sucursal, con precio, desde y hasta, sin solaparse en la misma
+  sucursal. Al crearla se eligen una, varias o todas las sucursales; una sucursal creada
+  después no la hereda. Se aplica al leer, no se materializa en `precios_vigentes`, para que
   empiece y termine sola. Esto cambia lo escrito en el plan.
 - **El evento** guarda: usuario (anónimo), negocio, sucursal, EAN, producto si existe, precio y
-  promoción mostrados, lat, long y precisión (vacíos si no hay GPS), distancia, cómo se eligió
-  la sucursal (`cercania`, `manual`, `ultima`) y la hora. Append-only.
-- **Privacidad:** guardar la ubicación contradice lo escrito en el Doc 2 («no se guardan»). Se
-  actualiza el doc, la app avisa antes de pedir el permiso, y se agrega la pregunta a
-  `docs/validar-profesional/abogado.md` (consentimiento y retención, Ley 25.326). **Sin
-  validar.**
+  promoción mostrados, precisión del GPS (si hubo), cómo se eligió la sucursal (`cercania`,
+  `manual`, `ultima`, `unica`) y la hora. Sin latitud, longitud ni distancia. Append-only.
+- **Ubicación en tránsito:** solo se usa para buscar sucursales cercanas. Va en el cuerpo de un
+  `POST`, no en la URL, para que no quede en los registros del servidor, y no se escribe en la
+  base ni en logs. La app avisa para qué la pide.
 - Producto que el local no tiene: se dice que no está, sin precio. Producto sin precio
   calculable: «consultá en el local». Ambos generan evento.
-- Imagen: la URL del catálogo; si no hay o falla, una de reemplazo.
+- Imagen: la URL del catálogo si existe. Si no hay o falla, ocupa el mismo lugar una de
+  reemplazo, así la pantalla no cambia cuando se carguen imágenes. Ningún flujo exige imagen.
 
 ## Enfoques considerados
 
@@ -76,15 +85,15 @@ Registro del escaneo:
 
 - `sucursales`: `ubicacion geography(point, 4326)` y `direccion`. La columna admite vacío por lo
   ya cargado; el alta y la edición por API exigen ubicación en las sucursales nuevas.
-- `promociones` (negocio, producto, precio, desde, hasta) y endpoints de alta, baja y lista con
-  `precios.editar`.
+- `promociones` (negocio, sucursal, producto, precio, desde, hasta, grupo) y endpoints de alta
+  (para varias sucursales a la vez), baja y lista con `precios.editar`.
 - `escaneos`, append-only, con RLS por negocio.
 - API para cualquier sesión, incluida la anónima:
-  - `GET /v1/sucursales/cercanas?lat=&lng=&precision=`: las cercanas, ordenadas, o
-    `confiable: false` si hay que elegir a mano.
+  - `POST /v1/sucursales/cercanas` (lat, lng, precisión en el cuerpo): las cercanas, ordenadas,
+    o `confiable: false` si hay que elegir a mano.
   - `GET /v1/sucursales`: todas las completas, con la del último escaneo marcada.
-  - `POST /v1/sucursales/{id}/escaneos` (EAN y ubicación): registra y devuelve producto, imagen,
-    precio y promoción. Nunca costo, margen ni stock.
+  - `POST /v1/sucursales/{id}/escaneos` (EAN, precisión y modo de elección): registra y
+    devuelve producto, imagen, precio y promoción. Nunca costo, margen ni stock.
 - Límites por IP y por sesión en la lectura, configurables.
 
 ## App Cliente
@@ -114,7 +123,7 @@ Dos PR sobre el mismo issue: primero backend, después app Cliente.
 - Con un celular real, en la red local, se escanea un producto cargado (por API, porque la app
   Negocio todavía no tiene pantallas) y se ve su precio en pocos segundos.
 - Un cambio de precio o una promoción vigente se refleja en el escaneo siguiente.
-- Cada escaneo queda guardado con sucursal y ubicación.
+- Cada escaneo queda guardado con su sucursal, y ninguna coordenada del cliente queda guardada.
 - Pruebas de backend contra Postgres real y de Flutter; compila para Android e iOS (simulador).
 - Se anota qué entrega `mobile_scanner` para UPC-A.
 
