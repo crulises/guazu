@@ -6,6 +6,7 @@ from app.api import (
     auth,
     avisos,
     catalogo,
+    escaner,
     me,
     negocios,
     productos,
@@ -27,4 +28,5 @@ router.include_router(sucursales.router)
 router.include_router(admin.router)
 router.include_router(admin_catalogo.router)
 router.include_router(catalogo.router)
+router.include_router(escaner.router)
 router.include_router(avisos.router)

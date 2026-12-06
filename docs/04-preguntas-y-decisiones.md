@@ -52,7 +52,7 @@ pospuesto vive en `05-futuros-features.md`.
 | D31 | **i18n desde el inicio**: solo la interfaz, con español de Argentina como base e inglés preparado. Los datos se muestran en el idioma en que se cargaron. | Es barato al principio y caro después. Ver Doc 2 §Idiomas. |
 | D32 | Dinero en **enteros en centavos** (`bigint`), cantidades en milésimas y porcentajes en puntos básicos. La API manda centavos y las apps formatean solo al mostrar. | Evita errores de redondeo. Ver Doc 2 §Dinero. |
 | D33 | En la app Negocio, toda tarea repetitiva tiene **modo en lote**: escaneo en bucle, edición en grilla, acciones sobre selección múltiple, importación de planilla. | Evitar entrar y salir de pantallas mil veces. Ver Doc 2 §Operaciones en lote. |
-| D34 | El negocio del escáner se **sugiere por ubicación** (polígono de cada sucursal), con QR del local y elección manual como respaldo. | La ubicación en interiores es imprecisa y requiere permiso. Ver Doc 2 §Cómo sabe el escáner de qué negocio es. |
+| D34 | ~~El negocio del escáner se sugiere por ubicación (polígono de cada sucursal), con QR del local y elección manual como respaldo.~~ **Reemplazada por D65.** | Decidido 2026-12-05. |
 | D35 | Hosting de pruebas cerradas: **Supabase + Fly.io**, con dominio `crulises.dev`; API en `guazu-api.crulises.dev/v1`. Es provisorio: después se muda a un lugar permanente. | Por eso se insiste en la portabilidad. Ver Doc 2 §Portabilidad. |
 | D36 | QR interoperable y otros cobros: **a través de un proveedor de pagos** (Mercado Pago u otro), no directo. | Integrarlo directo exige ser aceptador o PSP. |
 | D37 | Catálogo: tabla global (SEPA + Open Food Facts de AR y vecinos) más una capa por negocio. Se reutilizan las decisiones del corte 7 de almacenero. | Ver Doc 7. |
@@ -88,6 +88,9 @@ pospuesto vive en `05-futuros-features.md`.
 | D62 | **Los comprobantes que emita el sistema son internos y opcionales** (los pide quien compra), para trazabilidad mientras se prueba en el negocio familiar. Sin requisitos de homologación hasta que se ofrezca a un público más amplio. Deben poder emitirse para montos chicos y grandes. | Decidido 2026-11-23. Lo legal (ARCA) viene después: ticket «Facturación». |
 | D63 | **Si el IVA se discrimina o no es configurable** por negocio, aparte de la condición fiscal. | Decidido 2026-11-23. No cambia los precios. |
 | D64 | **El stock no puede quedar negativo**: una salida que no alcanza se bloquea entera, y cada movimiento tiene un tope (`stock_tope_movimiento`, por negocio). El lote es interno (producto, sucursal, vencimiento) y su `codigo` es solo informativo. Las cantidades son enteras. | Decidido 2026-11-29. Productos al peso: Doc 5. Doc 2 §Stock. |
+| D65 | La sucursal del escáner se sugiere por **cercanía a un punto** (radio de 50 m, ampliable hasta 150 m con GPS impreciso, ambos configurables); sin GPS confiable se elige a mano, con la del último escaneo por defecto. Mientras haya **una sola sucursal completa**, se usa sin elegir. Sin QR del local. | Decidido 2026-12-05. Los polígonos quedan para después, en el alta del local (Doc 5). Doc 2 §Cómo sabe el escáner de qué negocio es. |
+| D66 | **La ubicación del cliente no se guarda.** Cada escaneo se registra con la sucursal considerada, cómo se eligió y la precisión del GPS. | Decidido 2026-12-05. El lugar se deduce de la sucursal sin meterse en la privacidad del cliente. |
+| D67 | **Las ofertas son por sucursal**: el negocio elige en cuáles vale cada una; una sucursal creada después no la hereda. Se aplica al leer y solo si baja el precio. | Decidido 2026-12-05. |
 
 ## Abiertas
 

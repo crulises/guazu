@@ -110,8 +110,14 @@ vigente del backend, no un valor cacheado largo).
 
 - El cliente escanea un EAN y la app responde con el precio vigente **del
   comercio**. Muchas lecturas livianas por cliente; el backend las sirve rápido.
-- Para saber de qué comercio es el precio: [SUPUESTO] la app queda asociada al
-  comercio (hoy hay uno), y a futuro se elige por QR del local o por ubicación.
+- El precio es el de **una sucursal**, que se ve siempre en pantalla y se puede cambiar. La app
+  la sugiere por cercanía; sin ubicación confiable se elige a mano del listado, con la del último
+  escaneo por defecto. Mientras haya **una sola sucursal completa** (activa, con nombre y
+  ubicación) se usa sin pedir que la elijan.
+- Si hay una **oferta vigente** en esa sucursal y es menor que el precio, se muestra con el
+  precio sin oferta al lado. El negocio decide en qué sucursales vale cada oferta.
+- Un producto que el local no tiene se informa como tal; uno sin precio, «consultá en el local».
+- Cada escaneo queda registrado con la sucursal. **La ubicación del cliente no se guarda.**
 
 ### Compra desde la app (futuro; no es parte de la v0.1)
 

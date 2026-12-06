@@ -707,6 +707,14 @@ El paso a paso para armar la máquina está en `06-setup-entorno.md`.
 
 ## Abuso y límites de uso
 
+### Una falla puede escribir en el log la ubicación del cliente
+- **Síntoma:** ninguno a la vista; el log de un error 500 trae latitud y longitud.
+- **Causa:** el mensaje de una excepción (de asyncpg o de validación) repite los valores del
+  pedido, y lo que llega al manejador general además lo vuelve a registrar uvicorn con su traza.
+- **Solución:** las rutas del escáner usan `RutaSinRastro` (`backend/app/api/escaner.py`): atrapan
+  la falla y registran solo el tipo y la traza sin mensaje. En la base de la nube no activar el
+  registro de parámetros (`log_parameter_max_length_on_error` en 0).
+
 ### El rate limit por IP detrás de un proxy **[heredado]**
 - **Síntoma:** o frena a todos o no frena a nadie.
 - **Causa:** sin `PROXY_HOPS` se usa la IP del socket, que detrás de un proxy es la del proxy.

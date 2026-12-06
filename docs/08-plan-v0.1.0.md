@@ -214,15 +214,16 @@ mergear** al 2026-11-22. No bloquean la release 0.1.0: la carga se corre desde l
 
 ### Corte 6: Escáner del cliente
 
-- Tabla `promociones` (precio promocional manual con vigencia) y su efecto en
-  `precios_vigentes`.
-- API de lectura: resolver sucursal por polígono, precio vigente por EAN, imagen y
-  promoción. Rate limit por sesión. Caché corto en memoria si hace falta.
+- Ubicación de sucursales, tabla `promociones` (precio promocional manual con vigencia, por
+  sucursal, aplicado al leer) y tabla `escaneos` (append-only, sin ubicación del cliente).
+- API de administración de sucursales y ofertas. API de lectura: sucursales cercanas por punto y
+  radio, listado completo, y precio vigente por EAN con imagen y oferta, registrando cada escaneo.
+  Límite por IP y por usuario.
 - Escáner con `mobile_scanner` (formatos `ean13`, `ean8`, `upcA`, `upcE`, sin duplicados) y
   **entrada manual de EAN** como plan B, igual que en almacenero (Doc 3 §Escáner). Rate limit
   por IP y por sesión en el alta anónima y en la lectura.
 - App Cliente: sesión anónima, **escaneo**, resultado con imagen (o imagen de reemplazo), precio y promoción,
-  elección de sucursal (ubicación, QR o manual), pantalla **"Datos y licencias"**, ayuda
+  elección de sucursal (cercanía o manual; con una sola, sin elegir), pantalla **"Datos y licencias"**, ayuda
   contextual.
 - **Hecho cuando**: con un celular real se escanea un producto cargado en el corte 3 y se
   ve el precio correcto en pocos segundos; un cambio de precio en la app Negocio se refleja
