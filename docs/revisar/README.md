@@ -12,5 +12,6 @@ y la fecha al final, y se actualiza el doc técnico afectado.
 | [`productos-sin-ean-y-al-peso.md`](productos-sin-ean-y-al-peso.md) | Después de la v0.1 |
 | [`ensayo-de-salida.md`](ensayo-de-salida.md) | Con la versión mínima viable |
 | [`proveedor-email.md`](proveedor-email.md) | Antes de la etapa 0.2 |
+| [`pos-cobro-por-escaneo.md`](pos-cobro-por-escaneo.md) | Antes de planificar la etapa 0.2 |
 
 Estado: todo abierto.

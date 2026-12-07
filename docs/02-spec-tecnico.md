@@ -66,7 +66,7 @@ cuadro antes de implementarse.
   `Info.plist`.
 - **Escaneo EAN**: `mobile_scanner`. En escritorio, lectores USB como teclado.
 - **Backend**: FastAPI (Python async), Pydantic, OpenAPI.
-- **DB**: PostgreSQL. PostGIS cuando haga falta (varias sucursales, delivery).
+- **DB**: PostgreSQL con PostGIS (ubicación de sucursales; más adelante, delivery).
 - **Auth**: Supabase Auth: anónimo + Google + email/contraseña; el backend valida el
   JWT. Anónimo → cuenta con `linkIdentity`, como en almacenero.
 - **Storage**: Supabase Storage (imágenes propias).
@@ -193,7 +193,11 @@ Precios:
 
 - `precios_costos`: producto, costo neto, IVA de compra, `es_credito_fiscal`,
   vigente_desde. Historial, no se sobrescribe.
-- `promociones`: producto, precio promocional, vigente_desde/hasta (v0.1: manual).
+- `promociones`: sucursal, producto, precio promocional, `desde`/`hasta` y `grupo_id` para las
+  creadas juntas (v0.1: manual). Sin solapes en una sucursal. Se aplica **al leer**, no se copia a
+  `precios_vigentes`.
+- `escaneos`: append-only; sucursal, usuario, EAN, producto, precio y oferta mostrados, precisión
+  del GPS y cómo se eligió la sucursal. Sin latitud, longitud ni distancia.
 - Cálculo: ver §Precio e impuestos.
 
 Ventas y caja (v0.2, modelo preparado desde ya):
@@ -321,8 +325,8 @@ vigente ("Sos monotributista: cargá el costo **con IVA incluido**."). Esas
 aclaraciones son parte del producto, y su texto lo valida el contador.
 
 Sirve el precio el backend; las apps no calculan. Al vender se congela. El
-escáner usa un endpoint liviano con caché corto e invalidación al cambiar el
-precio, con rate limit por sesión.
+escáner lee el precio vigente en cada consulta (sin caché por ahora), con límite por
+IP y por usuario.
 
 ## Cobros mixtos y caja
 
@@ -512,7 +516,8 @@ subdominio). Detalle de operación y trampas: Doc 3 §Despliegue.
 
 El escáner del cliente es público y anónimo: sin límites, alguien puede crear sesiones en
 bucle o raspar precios. Mínimos para el corte 6: cupo por IP en el alta anónima, cupo por
-sesión en la lectura, `PROXY_HOPS` bien configurado detrás de Fly y Cloudflare, y límites
+IP y por usuario en cada ruta de lectura (`escaneos_por_minuto_ip`,
+`escaneos_por_minuto_usuario`), `PROXY_HOPS` bien configurado detrás de Fly y Cloudflare, y límites
 distintos para clientes con cuenta. Detalle y trampas: Doc 3 §Abuso.
 
 ## Portabilidad: salir de Supabase (D27)
@@ -585,24 +590,31 @@ de pantallas. La vista de detalle existe, pero **no es el camino de lo repetitiv
 - **Deshacer**: ventana para revertir un lote con movimientos compensatorios (nunca
   borrando).
 
-## Cómo sabe el escáner de qué negocio es (D34)
+## Cómo sabe el escáner de qué negocio es (D65, reemplaza a D34)
 
-- La API de lectura siempre recibe un `sucursal_id` explícito. Lo que se resuelve es
-  **cómo lo obtiene la app**:
-  1. **Sugerencia por ubicación**: cada sucursal tiene un **polígono** (`area`,
-     `geography(Polygon)` en PostGIS) que se dibuja en la configuración. La app manda su
-     posición a `GET /v1/sucursales/resolver?lat=&lon=` y el servidor responde qué
-     sucursales la contienen. Si hay una sola, la propone; si hay varias o ninguna, deja
-     elegir.
-  2. **QR del local** (pegado en la entrada o la góndola).
-  3. **Elección manual** y recordar la última.
-- Cuidados: la ubicación en interiores puede errar decenas de metros, así que los
-  polígonos se dibujan con margen y conviene un poco de histéresis; hace falta el permiso de
-  ubicación (privacidad y consentimiento, Ley 25.326), así que se **sugiere, no se
-  impone**; las coordenadas del cliente **no se guardan**, solo se usan para resolver.
-- Para leer precios no hay riesgo de suplantación de ubicación; si más adelante se usara
-  para algo sensible (retiro, validar entregas), habría que reforzarlo.
-- Al principio la app queda fijada al único negocio por configuración.
+La lectura de precio siempre recibe una sucursal explícita; lo que se resuelve es **cómo la
+obtiene la app**. Cada sucursal tiene un **punto** (`ubicacion`, `geography(point, 4326)`) y
+está completa si está activa, tiene nombre y ubicación (y su negocio está activo). Las rutas
+sirven con sesión anónima:
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /v1/sucursales/cercanas` | `{lat, lng, precision_m?}`: las completas dentro del radio, de la más cercana a la más lejana (máximo 20), `confiable` y `unica`. |
+| `GET /v1/sucursales` | Todas las completas y `ultima_id`, la del último escaneo del usuario. |
+| `POST /v1/sucursales/{id}/escaneos` | `{ean, modo, precision_m?}`: registra el escaneo y devuelve estado, producto, imagen, precio y oferta. Nunca costo, margen ni stock, y no consulta Open Food Facts. |
+
+- **Radio**: `ubicacion_radio_m` (50) más la precisión del GPS, sin ampliar más de
+  `ubicacion_ampliacion_max_m` (150). Con precisión peor que `ubicacion_precision_max_m` (150) o
+  sin ninguna sucursal adentro, `confiable: false` y se elige a mano del listado completo.
+- **Una sola sucursal completa** en todo el sistema: `unica` la informa y se usa sin elegir.
+- **Privacidad**: las coordenadas del cliente **no se guardan**. Viajan solo en el cuerpo del
+  `POST` de cercanas (nunca en la URL), no se escriben en la base ni en logs, y una falla en esas
+  rutas se registra sin el mensaje de la excepción. Del escaneo queda la sucursal.
+- La ubicación se **sugiere, no se impone** (permiso y consentimiento, Ley 25.326). Para leer
+  precios no hay riesgo de suplantación; para algo sensible (retiro, entregas) habría que
+  reforzarlo.
+- **Polígonos**: más adelante, como parte del alta de un local (Doc 5). El QR del local se
+  descartó porque agrega un paso.
 
 ## Tráfico y caché (D38)
 

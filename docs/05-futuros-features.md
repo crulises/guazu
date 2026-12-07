@@ -123,6 +123,7 @@ Las fotos se capturan desde la app y los metadatos se guardan aparte (Doc 2
 | **Comprobantes internos** (trazabilidad, opcionales, para cualquier monto) | diseñado | D62. Primero internos; lo legal viene después. |
 | **Facturación electrónica** (ARCA): Transparencia Fiscal al Consumidor, webservice propio o tercero | idea | Obligatoria si pasa a RI. Ticket «Facturación y comprobantes». |
 | Alta de negocios y sucursales desde la app (SaaS) | preparado | Esquema listo; falta UI y facturación del servicio. |
+| **Polígonos de sucursal**, dibujados en el alta del local y sus sucursales | idea | Reemplazarían al punto y radio del escáner (D65) cuando haya locales pegados. |
 | **Saldo a favor emitido por un tercero** (ej. municipio) | idea | Revisar con una versión estable y validación legal. La plataforma solo registra y descuenta, sin custodiar dinero. Si no estorba, se deja una tabla de movimientos con `emisor` ya preparada. |
 
 ## Catálogo y plataforma (de almacenero)
